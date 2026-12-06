@@ -77,6 +77,7 @@ static CMTime SCLClampedFrameDuration(CMTime duration) {
 - (CMTime)maxExposureDuration { return CMTimeMake(1, 1); }
 - (float)minISO { return 25; }
 - (float)maxISO { return 3200; }
+- (BOOL)supportsExposureModeCustomWithLensAperture:(float)lensAperture duration:(CMTime)duration ISO:(float)ISO { return YES; }
 - (BOOL)isGlobalToneMappingSupported { return NO; }
 - (NSArray<NSNumber *> *)supportedColorSpaces { return @[@(AVCaptureColorSpace_sRGB)]; }
 - (NSArray<AVCaptureDeviceFormat *> *)supportedDepthDataFormats { return @[]; }

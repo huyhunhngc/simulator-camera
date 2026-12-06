@@ -1,11 +1,10 @@
-# SimCam Lite 0.2.8
+# SimCam Lite 0.2.9
 
-Better support for camera apps that check device features.
+Better support for camera apps that set the shutter themselves.
 
 ### What's New
 
-- **No more crash on Cinematic checks:** Apps that ask whether the camera supports Cinematic video now get a clear "no" instead of crashing.
-- **720p format:** The simulated cameras now offer 1280 × 720 next to 1080p and 4K, so apps with 720p modes can pick it.
+- **No more crash on shutter checks:** Apps that ask whether a custom shutter speed is supported (for example an anti-flicker 1/50 s lock) now get a clear "yes" instead of crashing.
 
 ### System Requirements
 
