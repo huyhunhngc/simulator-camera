@@ -238,17 +238,17 @@ static CIImage *SCLSensorImageForAngle(CIImage *uprightSensor, CGFloat angle) {
             continue;
         }
         [device sclStepRampWithInterval:interval];
-        uint64_t counter = [SCLFrameReader.shared frameCounterForStream:device.sclStream];
         uint64_t frameNs = (uint64_t)(CMTimeGetSeconds(device.sclFrameDuration) * NSEC_PER_SEC);
-        uint64_t elapsed = now - state.lastDeliveryNs;
-        // Deliver new host frames no faster than the app's activeVideoMinFrameDuration; allow one poll tick of jitter.
-        BOOL due = elapsed + (uint64_t)(NSEC_PER_SEC / SCLPollRate) >= frameNs;
-        BOOL fresh = counter != 0 ? due && counter != state.lastFrameCounter : elapsed >= frameNs;
-        if (!fresh && device == state.lastDevice) {
+        uint64_t elapsed = now > state.lastDeliveryNs ? now - state.lastDeliveryNs : 0;
+        BOOL switched = device != state.lastDevice;
+        if (!switched && elapsed + (uint64_t)(NSEC_PER_SEC / SCLPollRate / 2) < frameNs) {
             continue;
         }
-        state.lastFrameCounter = counter;
-        state.lastDeliveryNs = now;
+        // Like a real sensor, frames come on a fixed activeVideoMinFrameDuration grid whatever the host camera's rate;
+        // the grid restarts only after a device switch or a stall.
+        uint64_t slot = !switched && elapsed < 2 * frameNs ? state.lastDeliveryNs + frameNs : now;
+        CMTime timestamp = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTimeMake((int64_t)slot - (int64_t)now, NSEC_PER_SEC));
+        state.lastDeliveryNs = slot;
         state.lastDevice = device;
         CGSize size = SCLPresetSize(state.preset);
         if ([state.preset isEqualToString:AVCaptureSessionPresetInputPriority]) {
@@ -260,7 +260,7 @@ static CIImage *SCLSensorImageForAngle(CIImage *uprightSensor, CGFloat angle) {
 
         for (AVCaptureOutput *output in state.managedOutputs) {
             if ([output isKindOfClass:AVCaptureVideoDataOutput.class]) {
-                [self deliverImage:sensor toOutput:(AVCaptureVideoDataOutput *)output session:session device:device];
+                [self deliverImage:sensor toOutput:(AVCaptureVideoDataOutput *)output session:session device:device timestamp:timestamp];
             }
         }
         for (AVCaptureVideoPreviewLayer *layer in state.previewLayers) {
@@ -346,7 +346,7 @@ static CIImage *SCLSensorImageForAngle(CIImage *uprightSensor, CGFloat angle) {
 
 #pragma mark Video data output
 
-- (void)deliverImage:(CIImage *)sensor toOutput:(AVCaptureVideoDataOutput *)output session:(AVCaptureSession *)session device:(SCLFakeDevice *)device {
+- (void)deliverImage:(CIImage *)sensor toOutput:(AVCaptureVideoDataOutput *)output session:(AVCaptureSession *)session device:(SCLFakeDevice *)device timestamp:(CMTime)timestamp {
     id<AVCaptureVideoDataOutputSampleBufferDelegate> delegate = SCLVideoDataDelegate(output);
     dispatch_queue_t queue = SCLVideoDataQueue(output);
     if (!delegate || !queue) {
@@ -398,7 +398,7 @@ static CIImage *SCLSensorImageForAngle(CIImage *uprightSensor, CGFloat angle) {
     CMVideoFormatDescriptionCreateForImageBuffer(kCFAllocatorDefault, buffer, &formatDescription);
     CMSampleTimingInfo timing = {
         .duration = device.sclFrameDuration,
-        .presentationTimeStamp = CMClockGetTime(CMClockGetHostTimeClock()),
+        .presentationTimeStamp = timestamp,
         .decodeTimeStamp = kCMTimeInvalid,
     };
     CMSampleBufferRef sampleBuffer = NULL;

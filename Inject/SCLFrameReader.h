@@ -14,7 +14,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the picture turns with the simulated device like a real sensor; on unless the host turns it off.
 @property (nonatomic, readonly) BOOL followsDeviceRotation;
 
-- (uint64_t)frameCounterForStream:(int)stream;
 - (nullable CVPixelBufferRef)copyFrameForStream:(int)stream CF_RETURNS_RETAINED;
 - (void)reportCameraState:(uint32_t)state width:(uint32_t)width height:(uint32_t)height;
 - (void)reportFrameDelivered;
